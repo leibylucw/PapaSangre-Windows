@@ -109,8 +109,9 @@ def announce_level(game: Game, rep, keymap) -> None:
     if missing:
         rep.show(f'    NOT YET IMPLEMENTED in this level: '
                  + ', '.join(f'{v} {k}' for k, v in sorted(missing.items())))
+    # No pause after this: the intro is already playing, and nothing reads the
+    # keys until the main loop runs, so a sleep here holds up skipping it.
     rep.say(f'Papa Sangre, {title}.')
-    time.sleep(1.2)
     if missing:
         rep.say('Note: this level contains '
                 + ', '.join(f'{v} {k.lower()}{"s" if v > 1 else ""}'
@@ -538,10 +539,8 @@ def main(rep) -> int:
                     mi.foot_released(foot, ts)
             elif phase == 'down':
                 if action == Action.SKIP.value:
-                    for a in game.level.agents:
-                        if getattr(a, 'skip', None) and a.skip():
-                            rep.show('  (narration skipped)')
-                            break
+                    if game.level.skip_narration():
+                        rep.show('  (narration skipped)')
                 elif action == Action.VOLUME_UP.value:
                     engine.adjust_master_volume(+2.0)
                     rep.say(f'Volume {engine.master_volume_db:+.0f} decibels.')

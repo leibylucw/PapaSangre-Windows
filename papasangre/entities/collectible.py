@@ -166,6 +166,19 @@ class Collectible(GameAgent):
         sound.play()
         self._phase = 'collect'
 
+    def skip(self) -> bool:
+        """Cut a door's win narration short; the level ends as if it had run.
+
+        Only the line that closes the level: a note's collect sound is part of
+        play, and skipping it would bring the next note on early.
+        """
+        if (self._phase != 'collect' or self.sound is None
+                or self.level is None or not self.level.is_closing_line(self)):
+            return False
+        self.sound.stop()
+        self._finish_collect()
+        return True
+
     def _finish_collect(self) -> None:
         # The original ends the collect sound with ``[self setActive:NO]``
         # (0x10001c030), and ``-[PGEGameAgent setActive:]`` calls ``deactivate``
