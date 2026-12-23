@@ -143,6 +143,8 @@ def test_the_main_menu_offers_what_the_original_offered():
     progress.player_did_unlock_level('ps1_5')
     m2 = main_menu(progress, has_progress=True)
     assert 'ps1_5' in m2.current.label
+    m3 = main_menu(progress, True, 'level two: Soul Music')
+    assert m3.current.label == 'Continue, level two: Soul Music'
 
 
 def test_the_credits_line_is_the_one_in_the_binary():
@@ -626,32 +628,6 @@ def test_a_keymap_from_an_older_build_is_replaced_not_obeyed():
     assert again.keys_for('foot_left') == ['z']
 
 
-def test_the_ambience_is_fetched_again_rather_than_resumed():
-    """``deactivate`` drops the sound, so there is nothing left to restart.
-
-    ShutDownLevel deactivates every agent, and ``GameAgent.deactivate`` sets
-    ``self.sound = None``.  Restarting ``agent.sound`` for the level-complete
-    menu therefore did nothing at all - it has to come from the bank by name.
-    """
-    sys.path.insert(0, os.path.join(ROOT, 'tools'))
-    import autoplay                                              # noqa: PLC0415
-    bus, _mi, bank, lv = autoplay.build('ps1_9')
-    lv.start(0.0)
-    bus.now = 1.0
-    lv.update(1.0)
-    atmos = [a for a in lv.agents if a.name.startswith('atmos')]
-    assert atmos, 'ps1_9 has atmospheres'
-    for a in atmos:
-        a.activate()
-    bus.post('PGE_MESSAGE_ShutDownLevel', {'senderName': 'exit'})
-    bus.now = 1.1
-    lv.update(1.1)
-    assert all(a.sound is None for a in atmos),         'shutdown drops the sound - this is the thing that broke it'
-    # but the bank can still produce it by name, which is what the fix does
-    for a in atmos:
-        assert bank.from_sound_list(a.sound_list) is not None, a.name
-
-
 def test_a_collectible_can_be_sprung_again_after_it_is_deactivated():
     """``-[PGECollectible deactivate]`` clears ``collected`` (0x10001bb04).
 
@@ -977,7 +953,7 @@ def test_finishing_the_game_goes_to_the_menu_instead_of_closing():
     seen = {}
 
     def fake_shell(game, src, rep, clock, engine, settings, prog, base,
-                   keymap=None, padmap=None):
+                   keymap=None, padmap=None, ambience=None):
         seen['reached'] = True
         return 'ps1_3'
 

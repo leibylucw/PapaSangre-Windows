@@ -7,8 +7,8 @@ pressed*, *Cast button pressed*.  What is kept is what still means something
 off an iPhone:
 
 ============  ====================================================
-Continue      resume at the furthest level unlocked, which is what
-              ``PGEGameProgress.lastUnlockedLevel`` is for
+Continue      resume where you left off: the last level played, or the
+              one after it if that was finished
 Choose level  the accessible level list, read out of the original's
               own ``Papa Sangre_hubList.plist`` and spoken with the
               two formats from ``AccessibleAllLevelsViewController``
@@ -101,10 +101,11 @@ class Menu:
 
 
 # ---------------------------------------------------------------- builders
-def main_menu(progress=None, has_progress: bool = False) -> Menu:
+def main_menu(progress=None, has_progress: bool = False,
+              level_title: str = '') -> Menu:
     resume = 'Continue'
     if progress is not None:
-        last = progress.last_unlocked_level
+        last = level_title or progress.last_unlocked_level
         resume = f'Continue, {last}' if has_progress else 'Start the game'
     return Menu('Main menu', [
         MenuItem(resume, 'continue'),

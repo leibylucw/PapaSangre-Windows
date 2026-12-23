@@ -366,6 +366,31 @@ ps1_1b's intro is the only one in the game without the flag, so it could not be
 skipped either. `Level.is_opening_line` recognises an intro by its `OnSoundEnd`
 enabling walking or turning. Nothing heard during play is skippable.
 
+### The menus play the level you are about to enter
+
+**The original.** `-[PGEngine playMenuAtmos]` runs after the splash, on the win,
+lose and goodbye screens, and when you quit a level. `preloadMenuAtmos`
+(0x100036c34) asks `getLastPlaylist` for a level and takes every sound whose
+upper-cased name starts with `ATMOS`; `startMenuAtmos` (0x100036e38) fades them
+in over 0.5 s. `saveLastPlaylist:` has one caller, the level loader, so what you
+heard was always the level you had just **left**.
+
+**What the port does now.** The win menu plays the *next* level, the fail menu
+the same one, and the main menu whatever Continue would start. The atmosphere
+carries on between menus, and one that two levels share is not restarted. The
+pause menu stays silent. Asked for on 2026-12-23.
+
+**Continue is where you left off**, also asked for: the last level you played,
+or the one after it if you finished it. It used to be `lastUnlockedLevel`, the
+furthest you had ever got, which after one playthrough is ps1_25 for ever. The
+save gains one key of the port's own, `lastLevelFinished`, because
+`<level>_completed` stays set and so cannot tell a finished replay from one you
+quit half way.
+
+**Two port bugs went with it.** The main menu had no atmosphere at all, and the
+name test was case-sensitive, so ps1_1 and ps1_1b - whose sound is
+`Atmos_darkrumble_01`, capital A - were silent on their win menus.
+
 ### Outdoor levels get their own reverb
 
 **The original has one reverb for the entire game.** Evidence, gathered before

@@ -16,6 +16,9 @@ saved state is a faithful record of what the engine tracks:
 ``lastPLaylist``             string - the playlist in use.  The capital L is the
                              original's typo and is kept: change it and a save
                              written by the original would not be read back
+``lastLevelFinished``        bool - **not the original's.**  Whether that last
+                             level was finished the last time it was played,
+                             which ``_completed`` cannot say once it is set
 ``<sound name>``             bool - this narration has been heard once and may
                              now be skipped
 ``<dilemma id>``             bool - the choice made at that dilemma
@@ -39,6 +42,7 @@ DEFAULT_APP = 'Papa Sangre'
 
 LAST_UNLOCKED_KEY = 'lastLevelUnlocked'
 LAST_PLAYLIST_KEY = 'lastPLaylist'          # the typo is the original's
+LAST_FINISHED_KEY = 'lastLevelFinished'     # the port's own
 
 
 class GameProgress:
@@ -137,6 +141,8 @@ class GameProgress:
 
     # --------------------------------------------------------- completion
     def player_did_complete_level(self, name: str) -> None:
+        if name == self.get_last_playlist():
+            self.values[LAST_FINISHED_KEY] = True
         self._set(f'{name}_completed', True)
 
     def is_level_completed(self, name: str) -> bool:
@@ -165,11 +171,23 @@ class GameProgress:
 
     # ---------------------------------------------------------- playlists
     def save_last_playlist(self, name: str) -> None:
+        self.values[LAST_FINISHED_KEY] = False       # it is only starting
         self._set(LAST_PLAYLIST_KEY, name)
 
     def get_last_playlist(self) -> str:
         stored = self.values.get(LAST_PLAYLIST_KEY)
         return stored if isinstance(stored, str) else ''
+
+    def did_finish_last_level(self) -> bool:
+        """Was the last level played seen through to its end that time?
+
+        A save from before this was recorded only knows whether it has *ever*
+        been completed, so that is the answer until the next level is loaded.
+        """
+        stored = self.values.get(LAST_FINISHED_KEY)
+        if stored is None:
+            return self.is_level_completed(self.get_last_playlist())
+        return bool(stored)
 
     # ------------------------------------------------- skippable narration
     def save_skippable_sound(self, key: str) -> None:

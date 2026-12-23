@@ -49,6 +49,7 @@ from papasangre.shell import (CREDITS, keys_menu,                 # noqa: E402
                               level_complete_menu, level_failed_menu,
                               level_menu, main_menu, options_menu,
                               pad_menu, pause_menu)
+from papasangre.shell.ambience import MenuAmbience            # noqa: E402
 from papasangre.shell.menu import PAD_REBINDABLE, REBINDABLE      # noqa: E402
 from papasangre.util import console, host, paths, sysaudio       # noqa: E402
 from papasangre.util.settings import Settings                     # noqa: E402
@@ -159,48 +160,26 @@ def play_intro(engine, src, rep, clock) -> None:
     sound.stop()
 
 
-def keep_ambience(game) -> None:
-    """Bring the level's atmosphere back for the menu that follows it.
+def continue_level(game, progress) -> str:
+    """The level Continue starts, and the one the main menu sounds like.
 
-    ``ShutDownLevel`` deactivates every agent, and ``deactivate`` does not just
-    stop the sound - it drops it (``self.sound = None``).  So by the time the
-    level-complete menu opens there is nothing left to restart, and the sound
-    has to be fetched from the bank again by name.
-
-    Only the looping atmospheres come back: narration and one-shots would be
-    wrong to replay, and the door is still finishing its own line.
+    Where you left off: the last level you played, or the one after it if you
+    finished it.  Not the furthest you have ever got, which after the first
+    playthrough is ps1_25 for ever; that is still in the level list.
     """
-    level = getattr(game, 'level', None)
-    bank = getattr(game, 'bank', None)
-    if level is None or bank is None:
-        return []
-    revived = []
-    for agent in level.agents:
-        if not agent.name.startswith('atmos'):
-            continue
-        if not getattr(agent, 'looping', False):
-            continue
-        try:
-            sound = bank.from_sound_list(getattr(agent, 'sound_list', ''))
-            if sound is None:
-                continue
-            sound.spatialized = False
-            sound.looping = True
-            sound.gain = getattr(agent, 'gain', 1.0)
-            if not sound.playing:
-                sound.play()
-            revived.append(sound)
-        except Exception:                                        # noqa: BLE001
-            continue
-    return revived
-
-
-def stop_ambience(sounds) -> None:
-    for sound in sounds or ():
-        try:
-            sound.stop()
-        except Exception:                                        # noqa: BLE001
-            pass
+    last = progress.get_last_playlist()
+    if last in TITLES and game.has_level(last):
+        if progress.did_finish_last_level():
+            order = list(TITLES)
+            after = order[order.index(last) + 1:][:1]
+            if after and game.has_level(after[0]):
+                return after[0]
+        return last
+    if progress.values.get('lastLevelUnlocked'):
+        name = progress.last_unlocked_level
+        if game.has_level(name):
+            return name
+    return 'ps1_1'
 
 
 def rebind(keymap, action, label, src, rep, clock) -> None:
@@ -263,7 +242,7 @@ def rebind_button(padmap, action, label, src, rep, clock) -> None:
 
 
 def run_menu(menu, src, rep, clock, engine=None, settings=None,
-             keymap=None, padmap=None):
+             keymap=None, padmap=None, ambience=None):
     """Speak a menu and walk through it.  Returns ``(action, value)``.
 
     Up and down move, Enter or A chooses, Escape or B backs out.  On a row that
@@ -339,11 +318,13 @@ def run_menu(menu, src, rep, clock, engine=None, settings=None,
                 return chosen
             elif action == Action.CANCEL.value:
                 return ('back', None)
+        if ambience is not None:
+            ambience.update()
         clock.tick(60)
 
 
 def after_game_complete(game, src, rep, clock, engine, settings, progress,
-                        base, keymap=None, padmap=None):
+                        base, keymap=None, padmap=None, ambience=None):
     """The end of the game.  Returns a level to play, or None to stop.
 
     ps1_25 sends ``PresentAdiosVC`` from both of its doors, the good ending and
@@ -359,16 +340,20 @@ def after_game_complete(game, src, rep, clock, engine, settings, progress,
     finished_name = game.level_name
     progress.player_did_complete_level(finished_name)
     rep.show(f'  {finished_name} complete - the game is over')
-    ambience = keep_ambience(game)
+    if ambience is not None:
+        ambience.play(finished_name)
     rep.say('You have finished Papa Sangre.')
-    time.sleep(2.5)
-    chosen = shell(game, src, rep, clock, engine, settings, progress, base,
-                   keymap, padmap)
-    stop_ambience(ambience)
-    return chosen
+    until = time.perf_counter() + 2.5
+    while time.perf_counter() < until:
+        if ambience is not None:
+            ambience.update()
+        time.sleep(1 / 60)
+    return shell(game, src, rep, clock, engine, settings, progress, base,
+                 keymap, padmap, ambience)
 
 
-def options_loop(src, rep, clock, engine, settings, keymap, padmap) -> str:
+def options_loop(src, rep, clock, engine, settings, keymap, padmap,
+                 ambience=None) -> str:
     """Options, and the two rebinding screens underneath it.
 
     One function because the options are reachable from two places - the main
@@ -377,40 +362,59 @@ def options_loop(src, rep, clock, engine, settings, keymap, padmap) -> str:
     """
     while True:
         act, _ = run_menu(options_menu(settings, engine), src, rep, clock,
-                          engine, settings, keymap, padmap)
+                          engine, settings, keymap, padmap, ambience)
         if act == 'keys' and keymap is not None:
             run_menu(keys_menu(keymap), src, rep, clock, engine, settings,
-                     keymap, padmap)
+                     keymap, padmap, ambience)
         elif act == 'buttons' and padmap is not None:
             run_menu(pad_menu(padmap), src, rep, clock, engine, settings,
-                     keymap, padmap)
+                     keymap, padmap, ambience)
         else:
             return act
 
 
 def shell(game, src, rep, clock, engine, settings, progress, base,
-          keymap=None, padmap=None):
-    """The menus around the game.  Returns a level name to play, or None."""
+          keymap=None, padmap=None, ambience=None):
+    """The menus around the game.  Returns a level name to play, or None.
+
+    What you hear underneath is the level Continue would start.  It stops on
+    the way out.
+    """
+    if ambience is not None:
+        ambience.play(continue_level(game, progress))
+    try:
+        return shell_menus(game, src, rep, clock, engine, settings, progress,
+                           base, keymap, padmap, ambience)
+    finally:
+        if ambience is not None:
+            ambience.stop()
+
+
+def shell_menus(game, src, rep, clock, engine, settings, progress, base,
+                keymap, padmap, ambience):
+    """The main menu and everything under it, for :func:`shell`."""
     while True:
-        has_progress = bool(progress.values.get('lastLevelUnlocked'))
-        action, value = run_menu(main_menu(progress, has_progress),
-                                 src, rep, clock, engine, settings)
+        has_progress = bool(progress.values.get('lastLevelUnlocked')
+                            or progress.get_last_playlist())
+        resume = continue_level(game, progress)
+        action, value = run_menu(main_menu(progress, has_progress,
+                                           TITLES.get(resume, resume)),
+                                 src, rep, clock, engine, settings,
+                                 ambience=ambience)
         if action in ('quit', 'back'):
             return None
         if action == 'continue':
-            name = progress.last_unlocked_level if has_progress else 'ps1_1'
-            if not game.has_level(name):
-                name = 'ps1_1'
-            return name
+            return resume
         if action == 'levels':
-            act, val = run_menu(level_menu(base, progress), src, rep, clock)
+            act, val = run_menu(level_menu(base, progress), src, rep, clock,
+                                ambience=ambience)
             if act == 'quit':
                 return None
             if act == 'play' and val:
                 return val
         elif action == 'options':
             if options_loop(src, rep, clock, engine, settings,
-                            keymap, padmap) == 'quit':
+                            keymap, padmap, ambience) == 'quit':
                 return None
         elif action == 'credits':
             rep.say(CREDITS)
@@ -470,6 +474,7 @@ def main(rep) -> int:
         rep.say(f'There is no level called {start}.')
         return 1
 
+    ambience = MenuAmbience(engine, base)
     src = PygameInput(keymap, title='Papa Sangre', padmap=padmap)
     rep.show()
     rep.show('Controls  (edit ' + os.path.join('config', 'keys.json')
@@ -504,7 +509,7 @@ def main(rep) -> int:
     if start is None:
         play_intro(engine, src, rep, clock)
         start = shell(game, src, rep, clock, engine, settings, progress,
-                      base, keymap, padmap)
+                      base, keymap, padmap, ambience)
         if start is None:
             rep.say('Goodbye.')
             src.close()
@@ -566,7 +571,8 @@ def main(rep) -> int:
                         announce_level(game, rep, keymap)
                     elif choice == 'main':
                         nxt = shell(game, src, rep, clock, engine, settings,
-                                    progress, base, keymap, padmap)
+                                    progress, base, keymap, padmap,
+                                    ambience)
                         if nxt is None:
                             running = False
                         else:
@@ -610,7 +616,8 @@ def main(rep) -> int:
 
         if game.finished and game.game_complete:
             nxt3 = after_game_complete(game, src, rep, clock, engine, settings,
-                                       progress, base, keymap, padmap)
+                                       progress, base, keymap, padmap,
+                                       ambience)
             if nxt3 is None:
                 running = False
             else:
@@ -623,8 +630,9 @@ def main(rep) -> int:
                                and game.level.shutting_down
                                and game.next_level == game.level_name):
             # The level is over, one way or the other.  The original chained
-            # straight on; this stops and asks, with the level's own ambience
-            # still running underneath so it stays part of the game.
+            # straight on; this stops and asks, with the atmosphere of the
+            # level you are about to enter running underneath: the next one
+            # after a win, this one again after a failure.
             failed = game.next_level == game.level_name
             finished_name = game.level_name
             nxt = None if failed else game.next_level
@@ -632,13 +640,15 @@ def main(rep) -> int:
                 progress.player_did_complete_level(finished_name)
                 if nxt:
                     progress.player_did_unlock_level(nxt)
-            ambience = keep_ambience(game)
+            ambience.play(nxt if nxt and game.has_level(nxt)
+                          else finished_name)
             title = TITLES.get(finished_name, finished_name)
             menu = (level_failed_menu(title) if failed
                     else level_complete_menu(nxt, title))
             choice, value = run_menu(menu, src, rep, clock, engine,
-                                     settings, keymap)
-            stop_ambience(ambience)
+                                     settings, keymap, ambience=ambience)
+            if choice not in ('levels', 'main', 'options'):
+                ambience.stop()       # those three go on to another menu
 
             if choice in ('quit',) or (choice == 'back' and failed is None):
                 running = False
@@ -655,7 +665,7 @@ def main(rep) -> int:
                 announce_level(game, rep, keymap)
             elif choice in ('levels', 'main', 'options'):
                 nxt2 = shell(game, src, rep, clock, engine, settings,
-                             progress, base, keymap, padmap)
+                             progress, base, keymap, padmap, ambience)
                 if nxt2 is None:
                     running = False
                 else:
