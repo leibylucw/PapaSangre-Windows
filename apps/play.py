@@ -109,8 +109,9 @@ def announce_level(game: Game, rep, keymap) -> None:
     if missing:
         rep.show(f'    NOT YET IMPLEMENTED in this level: '
                  + ', '.join(f'{v} {k}' for k, v in sorted(missing.items())))
+    # No pause after this: the intro is already playing, and nothing reads the
+    # keys until the main loop runs, so a sleep here holds up skipping it.
     rep.say(f'Papa Sangre, {title}.')
-    time.sleep(1.2)
     if missing:
         rep.say('Note: this level contains '
                 + ', '.join(f'{v} {k.lower()}{"s" if v > 1 else ""}'

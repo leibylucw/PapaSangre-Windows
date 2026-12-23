@@ -126,6 +126,29 @@ def test_the_intro_is_still_skippable():
     assert not lv.finished
 
 
+def test_announcing_a_level_does_not_hold_up_the_skip_key():
+    """The intro is already playing by then, and no key is read until it returns.
+
+    A 1.2 s sleep here made Enter seem to take a second to skip an intro.
+    """
+    from types import SimpleNamespace                            # noqa: PLC0415
+    from unittest import mock                                    # noqa: PLC0415
+    sys.path.insert(0, os.path.join(ROOT, 'apps'))
+    import play                                                  # noqa: PLC0415
+    from papasangre.core.game import Game                        # noqa: PLC0415
+
+    for fp in sorted(glob.glob(os.path.join(EXPORTS, 'ps1_*.json'))):
+        stem = os.path.splitext(os.path.basename(fp))[0]
+        game = Game(None, play.bundle_dir(), progress=object())
+        game.level_name, game.level = stem, build(stem)[3]
+        said = []
+        rep = SimpleNamespace(say=said.append, show=lambda *_a: None)
+        with mock.patch.object(play.time, 'sleep') as sleep:
+            play.announce_level(game, rep, None)
+        assert not sleep.called, (stem, sleep.call_args_list)
+        assert len(said) == 1, (stem, said)
+
+
 def test_a_note_picked_up_mid_level_is_not_skippable():
     bus, _mi, _bank, lv = _build('ps1_2')
     lv.start(0.0)
