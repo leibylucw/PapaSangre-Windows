@@ -74,8 +74,17 @@ class SoundAgent(GameAgent):
             self.trigger_on_sound_end()
 
     def skip(self) -> bool:
-        """End a skippable sound early, as the shell's skip button does."""
-        if not (self.skippable and self._monitoring and self.sound is not None):
+        """End a skippable sound early, as the shell's skip button does.
+
+        The level data marks only the intros ``skippable``, and misses one.
+        The narration that opens or closes a level is always let through - see
+        ``Level.is_opening_line`` and ``Level.is_closing_line``.
+        """
+        if not (self._monitoring and self.sound is not None):
+            return False
+        if not (self.skippable or (self.level is not None
+                                   and (self.level.is_opening_line(self)
+                                        or self.level.is_closing_line(self)))):
             return False
         self.sound.stop()
         self._monitoring = False

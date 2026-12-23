@@ -56,6 +56,14 @@ DEFAULT_HIT_WALL_SOUND = 'hitwall'
 HIT_WALL_WET_GAIN = 0.5           # fmov s0, #0.5 at 0x100032ee0
 
 
+#: What a win or fail narration's ``OnSoundEnd`` sends: on to a level (the same
+#: one, for a failure) or, from ps1_25's two doors, the end of the game.
+LEVEL_ENDINGS = ('PGE_MESSAGE_LoadLevelWithName', 'PGE_MESSAGE_PresentAdiosVC')
+
+#: What an intro's ``OnSoundEnd`` sends: it is what hands you the controls.
+LEVEL_OPENINGS = ('PGE_MESSAGE_EnableWalk', 'PGE_MESSAGE_EnableRotation')
+
+
 class Level(Surface):
     """A loaded level: geometry, agents, player, and the update loop."""
 
@@ -503,6 +511,42 @@ class Level(Surface):
         self.bus.post('PGE_MESSAGE_DisableHands', {})
         self.bus.post('PGE_MESSAGE_DisableWalk', {})
         self.bus.post('PGE_MESSAGE_DisableRotation', {})
+
+    # ---------------------------------------------------------- skipping
+    def is_opening_line(self, agent: GameAgent) -> bool:
+        """Is this agent's sound the level's intro?
+
+        ps1_1b's intro is the one in the game not marked ``skippable``, so the
+        flag is not enough.  Every intro is what gives you the controls when it
+        ends, and nothing else in any level does that.
+        """
+        return any(t.trigger_type == 'OnSoundEnd'
+                   and t.notification_name in LEVEL_OPENINGS
+                   for t in agent.triggers)
+
+    def is_closing_line(self, agent: GameAgent) -> bool:
+        """Is this agent's sound the win or fail narration?
+
+        Recognised by what it does rather than by name: the level has been
+        shut down, and the end of this sound is what leaves it.
+        """
+        return self.shutting_down and any(
+            t.trigger_type == 'OnSoundEnd'
+            and t.notification_name in LEVEL_ENDINGS
+            for t in agent.triggers)
+
+    def skip_narration(self) -> bool:
+        """Cut short whatever narration is playing: intro, win or fail.
+
+        Nothing heard during play is skippable.  **Skipping wins, failures
+        and ps1_1b's intro is REQUESTED**, not the original's behaviour - see
+        DIVERGENCES.md 4c.
+        """
+        for a in self.agents:
+            skip = getattr(a, 'skip', None)
+            if skip is not None and skip():
+                return True
+        return False
 
     # ----------------------------------------------------------- progress
     def can_skip_sound(self, key: str) -> bool:

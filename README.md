@@ -74,7 +74,7 @@ Keyboard, all rebindable in Options → Keys:
 |---|---|
 | A / D | left foot, right foot. Alternate them to walk |
 | Left / Right arrow | turn |
-| Enter | select, and skip narration |
+| Enter | select, and skip narration: intros, wins and failures |
 | Up / Down arrow | move through a menu |
 | Left / Right arrow | change a setting |
 | Escape | pause menu, and back out of a menu |
@@ -87,7 +87,7 @@ Controller, rebindable in Options → Controller buttons:
 | D-pad left / right | left foot, right foot. Also left/right in a menu |
 | D-pad up / down | move through a menu |
 | Right stick | turn |
-| A | select, and skip narration |
+| A | select, and skip narration: intros, wins and failures |
 | B, or Back | back |
 | Start | pause menu |
 | Shoulders | volume |

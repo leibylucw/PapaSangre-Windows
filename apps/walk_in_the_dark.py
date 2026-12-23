@@ -158,10 +158,8 @@ def main(rep) -> int:
                     rep.say('Turning is disabled in this level. It is a straight '
                             'corridor - just keep walking forward.')
                 if action == Action.SKIP.value:
-                    for a in level.agents:
-                        if getattr(a, 'skip', None) and a.skip():
-                            rep.show('  (narration skipped)')
-                            break
+                    if level.skip_narration():
+                        rep.show('  (narration skipped)')
                 elif action == Action.VOLUME_UP.value:
                     engine.adjust_master_volume(+2.0)
                     rep.say(f'Volume {engine.master_volume_db:+.0f} decibels.')

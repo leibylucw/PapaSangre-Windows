@@ -538,10 +538,8 @@ def main(rep) -> int:
                     mi.foot_released(foot, ts)
             elif phase == 'down':
                 if action == Action.SKIP.value:
-                    for a in game.level.agents:
-                        if getattr(a, 'skip', None) and a.skip():
-                            rep.show('  (narration skipped)')
-                            break
+                    if game.level.skip_narration():
+                        rep.show('  (narration skipped)')
                 elif action == Action.VOLUME_UP.value:
                     engine.adjust_master_volume(+2.0)
                     rep.say(f'Volume {engine.master_volume_db:+.0f} decibels.')

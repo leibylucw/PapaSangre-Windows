@@ -350,6 +350,22 @@ instant the foot lands. You still cannot walk by hammering one key.
 Both `apps/play.py` and `apps/walk_in_the_dark.py`; it applies to the
 controller's feet too, since they feed the same action stream.
 
+### Every intro, win and fail narration can be skipped
+
+The original's skip button is offered for a sound whose level data says
+`skippable`, and the only sounds that do are the level intros. The win and fail
+lines never carry it, so every failure made you sit through the same speech
+again before you could retry.
+
+Enter (or A) now cuts those short too. `Level.is_closing_line` recognises them
+by what they do: the level is already shut down, and the sound's `OnSoundEnd`
+sends `LoadLevelWithName` or `PresentAdiosVC`. Skipping fires that same
+`OnSoundEnd`, so what follows is exactly what follows the full narration.
+
+ps1_1b's intro is the only one in the game without the flag, so it could not be
+skipped either. `Level.is_opening_line` recognises an intro by its `OnSoundEnd`
+enabling walking or turning. Nothing heard during play is skippable.
+
 ### Outdoor levels get their own reverb
 
 **The original has one reverb for the entire game.** Evidence, gathered before
