@@ -460,6 +460,7 @@ meaning off an iPhone. The credits line is the binary's own, typo included.
 | Every key **and every controller button** rebindable, each with a restore-defaults row. The triggers are included, which takes reading them as axes once a frame - SDL sends no button event for them, so otherwise nothing could be bound to L2 or R2 at all | asked for. Buttons are stored by SDL's own names (`a`, `dpleft`), never by raw number, so a binding made on one pad still means the same button on another |
 | Options: volume, turning speed, keys, controller buttons | asked for. The original had no options screen at all: volume was the iOS hardware volume, and the only sensitivity slider in the binary belongs to `PGEStepsWithHeightViewController`, a control scheme Papa Sangre 1 never switches on |
 | Pause menu | the original paused on a triple-tap and had no menu behind it |
+| A timer: Ctrl+Shift+T starts and stops it, T says it | asked for. It is real time, so it runs on through menus and pauses |
 
 Turning speed is stored in `config/settings.json`; key bindings in
 `config/keys.json` and controller bindings in `config/controller.json`, each

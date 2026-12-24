@@ -58,6 +58,8 @@ class Action(str, Enum):
     SKIP = 'skip'                          # skippable cutscene
     VOLUME_UP = 'volume_up'
     VOLUME_DOWN = 'volume_down'
+    TIMER_TOGGLE = 'timer_toggle'
+    TIMER_READ = 'timer_read'
 
 
 #: Bumped whenever a *default* binding moves, so a file written by an older
@@ -69,7 +71,17 @@ class Action(str, Enum):
 BINDINGS_VERSION = 3
 VERSION_KEY = '_version'
 
-#: Default bindings.  Keys are SDL key names as pygame reports them.
+#: Modifiers a binding can ask for, in the order they are written.
+MODIFIERS = ('ctrl', 'alt', 'shift')
+
+
+def chord(key_name: str, held) -> str:
+    """``('t', {'shift', 'ctrl'})`` -> ``'ctrl+shift+t'``."""
+    return '+'.join([m for m in MODIFIERS if m in held] + [key_name])
+
+
+#: Default bindings.  Keys are SDL key names as pygame reports them, with any
+#: modifiers in front: ``ctrl+shift+t``.
 #:
 #: The layout is split by hand, because walking and turning have to happen at
 #: the same time.  Walking is a constant left-right-left-right alternation, so
@@ -111,6 +123,8 @@ DEFAULT_BINDINGS: dict[str, list[str]] = {
     Action.MENU_RIGHT.value:      ['right'],
     Action.VOLUME_UP.value:       ['page up', '='],
     Action.VOLUME_DOWN.value:     ['page down', '-'],
+    Action.TIMER_TOGGLE.value:    ['ctrl+shift+t'],
+    Action.TIMER_READ.value:      ['t'],
 }
 
 
@@ -209,7 +223,8 @@ class KeyMap:
             among = [Action.FOOT_LEFT, Action.FOOT_RIGHT, Action.TURN_LEFT,
                      Action.TURN_RIGHT, Action.HAND_LEFT,
                      Action.HAND_RIGHT, Action.CLAP, Action.JUMP, Action.SWIM,
-                     Action.ACTION, Action.SKIP, Action.CANCEL]
+                     Action.ACTION, Action.SKIP, Action.CANCEL,
+                     Action.TIMER_TOGGLE, Action.TIMER_READ]
         wanted = {self._key(a) for a in among}
         seen: dict[str, list[str]] = {}
         for action, keys in self.bindings.items():

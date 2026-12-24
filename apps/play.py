@@ -16,6 +16,7 @@ Controls (all rebindable in the Options menu, or in ``config\\keys.json``):
   LEFT HAND    A left foot, D right foot - alternate them to walk
   RIGHT HAND   Left/Right arrow turn; Enter skips narration;
                Page up/down volume; Escape opens the pause menu
+  TIMER        Ctrl+Shift+T starts and stops it; T says the time
   CONTROLLER   d-pad left/right are the feet - and left and right in a
                menu; right stick turns; A selects, B goes back,
                Start pauses
@@ -51,6 +52,7 @@ from papasangre.shell import (CREDITS, keys_menu,                 # noqa: E402
                               pad_menu, pause_menu)
 from papasangre.shell.ambience import MenuAmbience            # noqa: E402
 from papasangre.shell.menu import PAD_REBINDABLE, REBINDABLE      # noqa: E402
+from papasangre.shell.timer import Timer                          # noqa: E402
 from papasangre.util import console, host, paths, sysaudio       # noqa: E402
 from papasangre.util.settings import Settings                     # noqa: E402
 
@@ -476,6 +478,7 @@ def main(rep) -> int:
 
     ambience = MenuAmbience(engine, base)
     src = PygameInput(keymap, title='Papa Sangre', padmap=padmap)
+    src.hotkeys = Timer().hotkeys(rep.say)
     rep.show()
     rep.show('Controls  (edit ' + os.path.join('config', 'keys.json')
              + ' to change any of them):')
@@ -487,6 +490,8 @@ def main(rep) -> int:
                           (Action.VOLUME_UP, 'volume up'),
                           (Action.VOLUME_DOWN, 'volume down'),
                           (Action.PAUSE, 'pause and resume'),
+                          (Action.TIMER_TOGGLE, 'start and stop the timer'),
+                          (Action.TIMER_READ, 'say the timer'),
                           (Action.CANCEL, 'quit')):
         rep.show(f'  {keymap.describe(action):<22} {label}')
     rep.show()

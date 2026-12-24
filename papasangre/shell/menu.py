@@ -189,6 +189,8 @@ REBINDABLE = (
     ('menu_right', 'Menu right'),
     ('volume_up', 'Volume up'),
     ('volume_down', 'Volume down'),
+    ('timer_toggle', 'Start or stop the timer'),
+    ('timer_read', 'Say the timer'),
 )
 
 
