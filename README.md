@@ -79,6 +79,8 @@ Keyboard, all rebindable in Options → Keys:
 | Left / Right arrow | change a setting |
 | Escape | pause menu, and back out of a menu |
 | Page up / Page down | volume |
+| Ctrl+Shift+T | start and stop the timer. Starting it again begins from zero |
+| T | say the timer: "1 23" is 1 minute 23 seconds |
 
 Controller, rebindable in Options → Controller buttons:
 

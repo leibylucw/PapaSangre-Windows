@@ -13,8 +13,11 @@ import time
 import pygame
 
 from .gamepad import Gamepad
-from .keymap import Action, KeyMap
+from .keymap import Action, KeyMap, chord
 from .padmap import PadMap
+
+MODIFIER_KEYS = (pygame.K_LCTRL, pygame.K_RCTRL, pygame.K_LALT, pygame.K_RALT,
+                 pygame.K_LSHIFT, pygame.K_RSHIFT)
 
 
 class PygameInput:
@@ -32,6 +35,12 @@ class PygameInput:
         pygame.key.set_repeat(0)             # no auto-repeat: steps are discrete
         self.quit_requested = False
         self.held: set[str] = set()
+        #: What each key that is down was taken to mean, so letting go of it
+        #: undoes the same thing even if the modifiers were released first.
+        self._down: dict[int, list[str]] = {}
+        #: Actions answered here instead of being returned by ``poll``, so they
+        #: work the same in play and in every menu: action -> callable.
+        self.hotkeys: dict = {}
         #: A controller, if one is plugged in.  It feeds the same action
         #: stream as the keyboard, so nothing downstream knows the difference.
         self.pad = Gamepad(self.padmap)
@@ -41,6 +50,21 @@ class PygameInput:
     def key_name(key: int) -> str:
         return pygame.key.name(key).lower()
 
+    @staticmethod
+    def modifiers(mod: int) -> set[str]:
+        return {name for name, mask in (('ctrl', pygame.KMOD_CTRL),
+                                        ('alt', pygame.KMOD_ALT),
+                                        ('shift', pygame.KMOD_SHIFT))
+                if mod & mask}
+
+    def _actions_for(self, event) -> list[str]:
+        """What a key press means: the combination if it is bound to anything,
+        otherwise the key alone, so holding shift never stops you walking."""
+        name = self.key_name(event.key)
+        held = self.modifiers(event.mod)
+        return ((held and self.keymap.actions_for(chord(name, held)))
+                or self.keymap.actions_for(name))
+
     # ------------------------------------------------------------------
     def capture_key(self, timeout: float = 10.0) -> str | None:
         """Wait for one raw key and return its name.
@@ -49,9 +73,12 @@ class PygameInput:
         point is to find out which key was pressed before it means anything.
         Escape cancels, which is why escape itself cannot be rebound here -
         it has to stay the way out of a screen that is swallowing every key.
+        Ctrl, alt and shift wait to see what is pressed with them, and count as
+        keys of their own only when let go with nothing else pressed.
         Returns None if cancelled or nothing was pressed in ``timeout``.
         """
         pygame.event.clear()
+        alone = None
         deadline = time.perf_counter() + timeout
         while time.perf_counter() < deadline:
             for event in pygame.event.get():
@@ -60,7 +87,13 @@ class PygameInput:
                     return None
                 if event.type == pygame.KEYDOWN:
                     name = self.key_name(event.key)
-                    return None if name == 'escape' else name
+                    if name == 'escape':
+                        return None
+                    if event.key not in MODIFIER_KEYS:
+                        return chord(name, self.modifiers(event.mod))
+                    alone = event.key
+                elif event.type == pygame.KEYUP and event.key == alone:
+                    return self.key_name(event.key)
             pygame.time.wait(10)
         return None
 
@@ -110,9 +143,17 @@ class PygameInput:
             if event.type == pygame.QUIT:
                 self.quit_requested = True
             elif event.type in (pygame.KEYDOWN, pygame.KEYUP):
-                name = self.key_name(event.key)
-                phase = 'down' if event.type == pygame.KEYDOWN else 'up'
-                for action in self.keymap.actions_for(name):
+                if event.type == pygame.KEYDOWN:
+                    phase = 'down'
+                    actions = self._down[event.key] = self._actions_for(event)
+                else:
+                    phase = 'up'
+                    actions = self._down.pop(event.key, ())
+                for action in actions:
+                    if action in self.hotkeys:
+                        if phase == 'down':
+                            self.hotkeys[action]()
+                        continue
                     if phase == 'down':
                         self.held.add(action)
                     else:
