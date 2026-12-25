@@ -3,10 +3,9 @@
 The same engine as the Windows and Mac builds, in a native app. For iPhone and
 iPad, iOS 15 or later.
 
-**This has not been run on a device or compiled by Xcode yet.** It was written
-on Windows. The Python side is tested, by `tests/test_ios.py`, against a
-stand-in for the app; the Objective-C has only been checked for mistakes that
-can be found without Apple's SDK. Expect the first build to need attention.
+**This has not been run on a device yet.** Xcode builds it, and the Python side
+is tested, by `tests/test_ios.py`, against a stand-in for the app. How it
+behaves on a phone, VoiceOver included, is still to be found out.
 
 ## Building
 

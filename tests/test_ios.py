@@ -214,11 +214,17 @@ def test_binding_a_button_and_touching_the_screen_to_leave_it():
 
 
 def test_the_clock_waits_and_measures():
+    import time                                                   # noqa: PLC0415
     from papasangre.input.ios_source import Clock                 # noqa: PLC0415
+    # Held to the time that really passed, not to a figure: a busy machine can
+    # wake a short sleep many times later than it was asked to.
+    began = time.perf_counter()
     clock = Clock()
     total = sum(clock.tick(100) for _ in range(20))
+    passed = (time.perf_counter() - began) * 1000
     assert clock.get_time() >= 9
-    assert 190 <= total <= 400, total
+    assert total >= 190, total
+    assert abs(total - passed) < 5, (total, passed)
 
 
 # --------------------------------------------------------- the app's source

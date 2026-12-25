@@ -19,10 +19,11 @@ jobs:
       - uses: astral-sh/setup-uv@v6
       - run: brew install xcodegen
       - run: uv run python tools/build_ios.py
-      # After, because it plays with the HRTF the build makes.
-      - run: uv run python tests/test_ios.py
       - uses: actions/upload-artifact@v4
         with:
           name: Papa Sangre iOS
           path: Run/Papa Sangre.ipa
           if-no-files-found: error
+      # Last: it plays with the HRTF the build makes, and a failure here
+      # should not cost anyone the app.
+      - run: uv run python tests/test_ios.py
