@@ -32,6 +32,7 @@ time it changes, which is the whole interface.
 from __future__ import annotations
 
 from ..assets.hublist import load_hub_list
+from ..util import host
 from ..util.settings import MAX_TURN_RATE, MIN_TURN_RATE
 
 #: -[PGEViewController launchCredits] logs this exact line, typo included.
@@ -101,6 +102,10 @@ class Menu:
 
 
 # ---------------------------------------------------------------- builders
+def _quit_row() -> list[MenuItem]:
+    return [MenuItem('Quit', 'quit')] if host.CAN_QUIT else []
+
+
 def main_menu(progress=None, has_progress: bool = False,
               level_title: str = '') -> Menu:
     resume = 'Continue'
@@ -112,7 +117,7 @@ def main_menu(progress=None, has_progress: bool = False,
         MenuItem('Choose level', 'levels'),
         MenuItem('Options', 'options'),
         MenuItem('Credits', 'credits'),
-        MenuItem('Quit', 'quit'),
+        *_quit_row(),
     ])
 
 
@@ -137,13 +142,17 @@ def options_menu(settings, engine=None) -> Menu:
     start - so this drives that rather than keeping a second copy of it.
     """
 
+    # On a touchscreen a drag turns you by its length, as in the original, so
+    # there is only a speed for the stick.
+    turning = 'Controller turning speed' if host.IOS else 'Turning speed'
+
     def volume_label() -> str:
         if engine is None:
             return 'Sound volume, unavailable'
         return f'Sound volume, {engine.master_volume_db:+.0f} decibels'
 
     def turn_label() -> str:
-        return f'Turning speed, {settings.turn_rate:.0f} degrees per second'
+        return f'{turning}, {settings.turn_rate:.0f} degrees per second'
 
     def adjust_volume(delta: float) -> str:
         if engine is None:
@@ -165,7 +174,7 @@ def options_menu(settings, engine=None) -> Menu:
     return Menu('Options', [
         MenuItem(volume_label(), 'adjust', adjust=adjust_volume),
         MenuItem(turn_label(), 'adjust', adjust=adjust_turn),
-        MenuItem('Keys', 'keys'),
+        *([MenuItem('Keys', 'keys')] if host.HAS_KEYBOARD else []),
         MenuItem('Controller buttons', 'buttons'),
         MenuItem('Back', 'back'),
     ])
@@ -258,7 +267,7 @@ def level_complete_menu(next_level: str | None, level_title: str = '') -> Menu:
     items.append(MenuItem('Choose level', 'levels'))
     items.append(MenuItem('Options', 'options'))
     items.append(MenuItem('Main menu', 'main'))
-    items.append(MenuItem('Quit', 'quit'))
+    items.extend(_quit_row())
     title = f'{level_title} complete' if level_title else 'Level complete'
     return Menu(title, items)
 
@@ -270,7 +279,7 @@ def level_failed_menu(level_title: str = '') -> Menu:
         MenuItem('Choose level', 'levels'),
         MenuItem('Options', 'options'),
         MenuItem('Main menu', 'main'),
-        MenuItem('Quit', 'quit'),
+        *_quit_row(),
     ])
 
 
@@ -280,5 +289,5 @@ def pause_menu() -> Menu:
         MenuItem('Options', 'options'),
         MenuItem('Restart this level', 'restart'),
         MenuItem('Main menu', 'main'),
-        MenuItem('Quit', 'quit'),
+        *_quit_row(),
     ])

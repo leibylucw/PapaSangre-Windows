@@ -21,6 +21,10 @@ be importable:
   1. ``nvdaControllerClient64.dll`` — direct, no COM, lowest latency.
   2. SAPI 5 through ``win32com``/``comtypes`` — always available on Windows.
   3. A null backend that records what would have been said (for tests).
+
+* **iOS**
+  1. The app's own ``say``: a VoiceOver announcement when VoiceOver is on,
+     the system voice when it is not.
 """
 
 from __future__ import annotations
@@ -154,6 +158,30 @@ class VoiceOverSpeech(SpeechBackend):
         return self._vo.cancel()
 
 
+class IosSpeech(SpeechBackend):
+    """VoiceOver announcements on iOS, or the system voice without it.
+
+    VoiceOver puts what it speaks onto a braille display itself.
+    """
+
+    name = 'ios'
+
+    def __init__(self) -> None:
+        import _papasangre_ios                               # noqa: PLC0415
+        self._native = _papasangre_ios
+
+    def speak(self, text: str, interrupt: bool = False) -> bool:
+        self._native.say(text, interrupt)
+        return True
+
+    def braille(self, text: str) -> bool:
+        return self.speak(text)
+
+    def cancel(self) -> bool:
+        self._native.stop_speaking()
+        return True
+
+
 def _find_nvda_dll() -> str | None:
     want = _NVDA_DLL_NAMES[0] if sys.maxsize > 2 ** 32 else _NVDA_DLL_NAMES[1]
     for d in _nvda_search_dirs():
@@ -166,7 +194,7 @@ def _find_nvda_dll() -> str | None:
 def create(prefer: str | None = None) -> SpeechBackend:
     """Pick the best available backend for this platform.
 
-    ``prefer`` forces one: 'voiceover', 'nvda', 'sapi' or 'null'.  The default
+    ``prefer`` forces one: 'voiceover', 'nvda', 'sapi', 'ios' or 'null'.  The default
     order is the platform's (``host.speech_backend_order()``): VoiceOver on
     the Mac, NVDA then SAPI on Windows.
     """
@@ -181,6 +209,8 @@ def create(prefer: str | None = None) -> SpeechBackend:
                     return NvdaSpeech(dll)
             elif kind == 'sapi':
                 return SapiSpeech()
+            elif kind == 'ios':
+                return IosSpeech()
             elif kind == 'null':
                 return NullSpeech()
         except Exception:                                    # noqa: BLE001

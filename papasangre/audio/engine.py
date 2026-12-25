@@ -77,8 +77,6 @@ import os
 from ctypes import c_float, c_int, c_uint, byref
 from dataclasses import dataclass
 
-import numpy as np
-
 from ..util import paths
 from . import openal as OA
 from .loader import Pcm, decode
@@ -703,6 +701,22 @@ class AudioEngine:
         except OA.OpenALError:
             self.want_reverb = False
             self.reverb_slot = None
+
+    # ------------------------------------------------------- interruptions
+    def suspend(self) -> None:
+        """Stop the output device, keeping every sound where it is.
+
+        For a phone call, or the app going into the background: iOS stops the
+        audio unit itself, and it only starts again if it was stopped properly.
+        """
+        self._device_call('alcDevicePauseSOFT')
+
+    def wake(self) -> None:
+        self._device_call('alcDeviceResumeSOFT')
+
+    def _device_call(self, name: str) -> None:
+        if self.device:
+            self.al.efx(name, None, [ctypes.c_void_p])(self.device)
 
     def render(self, nframes: int):
         """Pull `nframes` of stereo float32 out of a loopback device."""

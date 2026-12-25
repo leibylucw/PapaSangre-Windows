@@ -1,7 +1,7 @@
-# Papa Sangre — Windows and macOS port
+# Papa Sangre — Windows, macOS and iOS port
 
 A faithful port of *Papa Sangre* (Somethin' Else, iOS, 2010) to Windows and
-macOS: the audio-only horror game you play entirely by listening. All 25
+macOS, and back to iOS: the audio-only horror game you play entirely by listening. All 25
 levels, keyboard and controller, screen-reader output, and the original's own
 HRTF.
 
@@ -56,6 +56,10 @@ against that disassembly, and `PORTING_STATUS.md` cites it by address
 throughout, so being able to look one up is the difference between reading the
 journal and checking it.
 
+The iPhone and iPad app is built separately, by `tools/build_ios.py` on a Mac
+or by the *iOS* workflow on GitHub without one. `ios/README.md` covers building
+it, installing it and its controls.
+
 ## Running from source
 
 Python 3.12+, `pygame-ce`, `pyobjc-framework-cocoa` on the Mac, and OpenAL
@@ -108,7 +112,8 @@ Cmd+Q on the Mac, or Quit in a menu.
         world/      level, room, surface, path, ambience
         entities/   player, sound agent, collectible, monster, dilemma
         shell/      the menus
-    tests/          297 tests, plain functions, no runner needed
+    ios/            the iOS app: a native shell around the same engine
+    tests/          395 tests, plain functions, no runner needed
     tools/          build, packaging, reverse-engineering and audit scripts
 
 ## Credits

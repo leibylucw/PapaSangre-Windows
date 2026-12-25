@@ -1,0 +1,28 @@
+# Builds the iOS app on GitHub's Mac, for anyone who does not have one.
+# The unsigned .ipa is under Artifacts on the run's page: see ios/README.md.
+name: iOS
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ios-port]
+
+permissions:
+  contents: read
+
+jobs:
+  ipa:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: brew install xcodegen
+      - run: uv run python tools/build_ios.py
+      # After, because it plays with the HRTF the build makes.
+      - run: uv run python tests/test_ios.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Papa Sangre iOS
+          path: Run/Papa Sangre.ipa
+          if-no-files-found: error

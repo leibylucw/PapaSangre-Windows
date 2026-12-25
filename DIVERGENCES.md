@@ -108,7 +108,7 @@ these exist only in the port. None of them changes game logic.
 
 | what | note |
 |---|---|
-| Turn rate 120 deg/s while a key is held, adjustable in Options | the original turned by swiping, so there is no rate to recover |
+| Turn rate 120 deg/s while a key is held, adjustable in Options | the original turned by swiping, so there is no rate to recover. The distance it did use is recovered, and the iOS build uses it: see 4d |
 | Master volume keys and `AudioEngine.master_volume` | no original counterpart |
 | P pauses and resumes | the original paused on a triple-tap, which a keyboard has no equivalent for. Escape already quits, so pause gets its own key |
 | Spoken control announcements before each level | ditto |
@@ -470,6 +470,27 @@ engine already kept it, in `config/audio.json`. **Bug found while doing this:**
 `save_master_volume` wrote that file with a single key, which would have wiped
 the `outdoorReverb` setting added earlier the same day. It merges now, and a
 test holds it to that.
+
+## 4d. iOS — where the original's controls come back
+
+The iOS build runs the same engine, so everything above holds there too, except
+where a divergence existed only because a computer has no touchscreen:
+
+| what | on iOS |
+|---|---|
+| Turning | **recovered.** `-[PGEStepsAndSwipeViewController swipeDetected]` is a one-finger pan worth `-(dx / (width / 90)) * pi / 180` radians a frame (90.0 at 0x100141c48, -pi at 0x100141c50, 180.0 at 0x100141c58), so a drag across the whole screen is a quarter turn. It is a distance, not a rate, and there is nothing to set |
+| Feet | land on **release**, as in `footButtonReleased:`. The key-down change was made for keys |
+| Skip and pause | a double and a triple tap, as in `doubleTapDetected:` and `tripleTapDetected:`, and also buttons |
+| Decoding | Apple's AAC decoder, the one behind the original's `CASoundFile` |
+
+What is still not the original's there:
+
+| what | why |
+|---|---|
+| VoiceOver stays on while you play | the original had you turn it off (`VO_turnoff.m4a`). The play area is one direct-touch area now, which iOS did not offer then |
+| The menus are native lists of the port's own menus | the original's are nibs, which are not in the repository |
+| It pauses when a call comes in, the app is left, or the headphones or controller disconnect | a monster does not wait for you to come back |
+| Controllers, the timer, and the pause menu | carried over from the other platforms |
 
 ## 5. How far the audit has actually got
 

@@ -1,0 +1,80 @@
+# The Xcode project, for XcodeGen.  tools/build_ios.py fills in the version and
+# puts the two frameworks and the app/ folder in place before generating it.
+name: PapaSangre
+options:
+  bundleIdPrefix: com.papasangre
+  deploymentTarget:
+    iOS: "15.0"
+settings:
+  base:
+    MARKETING_VERSION: ${PAPA_VERSION}
+    CURRENT_PROJECT_VERSION: ${PAPA_VERSION}
+    # Python's install script handles one architecture at a time, and there are
+    # no 32-bit or Intel phones left to build for.
+    ARCHS: arm64
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+    CLANG_ENABLE_OBJC_ARC: YES
+    CLANG_ENABLE_MODULES: YES
+    CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER: NO
+targets:
+  PapaSangre:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources
+      - path: app
+        type: folder
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.papasangre.ios
+        TARGETED_DEVICE_FAMILY: "1,2"
+        HEADER_SEARCH_PATHS: '"$(BUILT_PRODUCTS_DIR)/Python.framework/Headers"'
+    dependencies:
+      - framework: Frameworks/Python.xcframework
+        embed: true
+      # Loaded by path, by papasangre/audio/openal.py.
+      - framework: Frameworks/soft_oal.xcframework
+        embed: true
+        link: false
+      - sdk: AudioToolbox.framework
+      - sdk: AVFoundation.framework
+      - sdk: GameController.framework
+      - sdk: UIKit.framework
+    postBuildScripts:
+      - name: Process Python libraries
+        basedOnDependencyAnalysis: false
+        script: |
+          set -e
+          # An unsigned build has no identity; the parts still need a signature.
+          export EXPANDED_CODE_SIGN_IDENTITY="${EXPANDED_CODE_SIGN_IDENTITY:--}"
+          source "$PROJECT_DIR/Frameworks/Python.xcframework/build/utils.sh"
+          install_python Frameworks/Python.xcframework app
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: Papa Sangre
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSRequiresIPhoneOS: true
+        UILaunchScreen: {}
+        UIStatusBarStyle: UIStatusBarStyleLightContent
+        # The original's own, and the rest of the iPad's.
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        # The save, the settings and crash.log, in the Files app.
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+        GCSupportsControllerUserInteraction: true
+        GCSupportedGameControllers:
+          - ProfileName: ExtendedGamepad
+        ITSAppUsesNonExemptEncryption: false

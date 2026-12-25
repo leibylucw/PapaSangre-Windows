@@ -12,6 +12,7 @@ import sys
 import traceback
 
 from ..accessibility import speech as speech_mod
+from . import host
 
 
 def ascii_safe(text: str) -> str:
@@ -60,7 +61,7 @@ class Reporter:
         self._write(text)
 
     def hold(self, message: str = 'Finished. Press Enter to close this window.') -> None:
-        if sys.stdin is None or sys.stdout is None:
+        if host.IOS or sys.stdin is None or sys.stdout is None:
             return          # windowed build: there is no window to hold open
         self.say(message)
         try:

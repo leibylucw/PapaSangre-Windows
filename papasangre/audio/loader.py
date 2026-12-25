@@ -3,6 +3,9 @@
 The port ships the iOS audio untouched (see PORTING_STATUS.md, Phase B) and
 decodes it with PyAV, which bundles FFmpeg's AAC decoder.  Output is verified
 bit-identical to the FFmpeg command line decoder.
+
+On iOS the app decodes them with Apple's own AAC decoder, the one the original
+played them through, so neither PyAV nor numpy is needed there.
 """
 
 from __future__ import annotations
@@ -10,8 +13,13 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 
-import av
-import numpy as np
+from ..util import host
+
+if host.IOS:
+    import _papasangre_ios
+else:
+    import av
+    import numpy as np
 
 
 @dataclass
@@ -34,6 +42,25 @@ class Pcm:
 
     def tobytes(self) -> bytes:
         return self.samples.tobytes()
+
+
+@dataclass
+class RawPcm:
+    """The same, already interleaved: what the iOS app's decoder returns."""
+    raw: bytes                   # int16, interleaved
+    channels: int
+    sample_rate: int
+
+    @property
+    def frames(self) -> int:
+        return len(self.raw) // (2 * self.channels)
+
+    @property
+    def duration(self) -> float:
+        return self.frames / float(self.sample_rate)
+
+    def tobytes(self) -> bytes:
+        return self.raw
 
 
 def to_mono(pcm: Pcm, policy: str = 'average') -> Pcm:
@@ -60,11 +87,14 @@ def to_mono(pcm: Pcm, policy: str = 'average') -> Pcm:
     return Pcm(np.ascontiguousarray(out), pcm.sample_rate)
 
 
-def decode(path: str, mono: bool = False, mono_policy: str = 'average') -> Pcm:
+def decode(path: str, mono: bool = False, mono_policy: str = 'average') -> Pcm | RawPcm:
     """Decode any file the bundled FFmpeg understands to interleaved int16.
 
     Set ``mono`` for sounds that will be spatialised.
     """
+    if host.IOS:
+        # Averages the channels itself, the same way ``to_mono`` does.
+        return RawPcm(*_papasangre_ios.decode(path, mono))
     container = av.open(path)
     try:
         stream = container.streams.audio[0]

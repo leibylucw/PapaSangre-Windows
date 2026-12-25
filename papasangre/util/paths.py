@@ -32,9 +32,15 @@ def writable_root() -> str:
     writable — so there the equivalent of "next to the executable" is the
     application-support directory, which is where Mac apps keep per-user
     state.  Windows keeps the exact behaviour it has always had.
+
+    An iOS app may not write to its own bundle either; its Documents folder is
+    the one the player can open, in the Files app.
     """
+    from . import host                                       # noqa: PLC0415
+    if host.IOS:
+        import _papasangre_ios                               # noqa: PLC0415
+        return _papasangre_ios.documents_path()
     if FROZEN:
-        from . import host                                   # noqa: PLC0415
         if host.MAC:
             base = (os.environ.get('HOME') or os.path.expanduser('~'))
             return os.path.join(base, 'Library', 'Application Support',
@@ -105,6 +111,11 @@ def openal_dll() -> str:
     preference.
     """
     from . import host                                       # noqa: PLC0415
+    if host.IOS:
+        # iOS only loads code that is a framework inside the app.
+        import _papasangre_ios                               # noqa: PLC0415
+        return os.path.join(_papasangre_ios.bundle_path(), 'Frameworks',
+                            'soft_oal.framework', 'soft_oal')
     if host.MAC:
         for candidate in (resource('libopenal.dylib'),
                           resource('vendor', 'openal-mac',

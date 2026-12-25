@@ -4,7 +4,8 @@ Runs the recovered engine on the original's own maps, sounds and scripts, and
 chains from one level to the next the way the game does: the exit's win
 narration ends, which fires ``LoadLevelWithName``.  Built for Windows and
 macOS: ``Play Papa Sangre.exe`` on one, ``Play Papa Sangre.app`` on the other,
-same game, same keys, screen reader chosen by the platform.
+same game, same keys, screen reader chosen by the platform.  The iOS app runs
+this file too, with touch in place of the keys: see ``ios/README.md``.
 
 Opens on a spoken menu: Continue, Choose level, Options, Credits, Quit.  Up
 and down move, Enter chooses, Escape goes back, and on an options row the
@@ -37,14 +38,11 @@ import time
 if __package__ in (None, ''):
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-import pygame                                                    # noqa: E402
-
 from papasangre.audio.engine import AudioEngine                  # noqa: E402
 from papasangre.core.game import Game                            # noqa: E402
 from papasangre.input.interpreter import LEFT, RIGHT             # noqa: E402
 from papasangre.input.keymap import Action, KeyMap               # noqa: E402
 from papasangre.input.padmap import PadMap, button_label          # noqa: E402
-from papasangre.input.pygame_source import PygameInput           # noqa: E402
 from papasangre.save import GameProgress                          # noqa: E402
 from papasangre.shell import (CREDITS, keys_menu,                 # noqa: E402
                               level_complete_menu, level_failed_menu,
@@ -56,9 +54,16 @@ from papasangre.shell.timer import Timer                          # noqa: E402
 from papasangre.util import console, host, paths, sysaudio       # noqa: E402
 from papasangre.util.settings import Settings                     # noqa: E402
 
+if host.IOS:
+    from papasangre.input.ios_source import Clock, IosInput as Input
+else:
+    from pygame.time import Clock
+    from papasangre.input.pygame_source import PygameInput as Input
+
 #: Turning rates live in ``papasangre.util.settings`` now, because the options
 #: menu changes them and they are remembered between sittings.  [N] - the
-#: original turned by swiping, so there is no rate to recover from it.
+#: original turned by swiping, so there is no rate to recover from it.  What it
+#: did have, a distance, is in ``papasangre.input.ios_source``.
 
 #: Names taken from each level's own FINAL_<name>_Intro asset, so they are the
 #: game's own titles rather than anything invented here.
@@ -222,10 +227,13 @@ def rebind_button(padmap, action, label, src, rep, clock) -> None:
     """
     if not src.pad.connected:
         rep.say('No controller is connected, so there is nothing to press. '
-                'Plug one in and start the game again.')
+                + ('Connect one in Settings, Bluetooth, and try again.'
+                   if host.IOS else 'Plug one in and start the game again.'))
         return
     rep.say(f'Press the controller button you want for {label}. '
-            'Press escape on the keyboard to leave it as it is.')
+            + ('Choose anything on the screen to leave it as it is.'
+               if host.IOS else
+               'Press escape on the keyboard to leave it as it is.'))
     button = src.capture_button(10.0)
     if not button:
         rep.say(f'{label} is still {padmap.describe(action)}.')
@@ -251,9 +259,24 @@ def run_menu(menu, src, rep, clock, engine=None, settings=None,
     can be adjusted - the options - **the left and right arrow keys** change
     it, or the d-pad on a controller.  Not A and D: those are feet, and only
     feet.  Nothing is drawn: the spoken row *is* the interface.
+
+    Except on iOS, where the menu is a real one on the screen.  VoiceOver reads
+    that itself, so it is not announced a second time from here.
     """
     rep.show(f'  [{menu.title}]')
-    rep.say(menu.announce())
+    show = getattr(src, 'show_menu', None)
+    if show is None:
+        rep.say(menu.announce())
+        return walk_menu(menu, src, rep, clock, keymap, padmap, ambience)
+    show(menu)
+    try:
+        return walk_menu(menu, src, rep, clock, keymap, padmap, ambience)
+    finally:
+        src.close_menu()
+
+
+def walk_menu(menu, src, rep, clock, keymap, padmap, ambience):
+    """The loop behind :func:`run_menu`, once the menu is up."""
     while True:
         if src.quit_requested:
             return ('quit', None)
@@ -403,6 +426,8 @@ def shell_menus(game, src, rep, clock, engine, settings, progress, base,
                                            TITLES.get(resume, resume)),
                                  src, rep, clock, engine, settings,
                                  ambience=ambience)
+        if action == 'back' and not host.CAN_QUIT:
+            continue              # nothing is behind the main menu on a phone
         if action in ('quit', 'back'):
             return None
         if action == 'continue':
@@ -421,6 +446,48 @@ def shell_menus(game, src, rep, clock, engine, settings, progress, base,
         elif action == 'credits':
             rep.say(CREDITS)
             time.sleep(2.5)
+
+
+def show_keys(rep, keymap) -> None:
+    """Print the bindings, and where to change them."""
+    rep.show()
+    rep.show('Controls  (edit ' + os.path.join('config', 'keys.json')
+             + ' to change any of them):')
+    for action, label in ((Action.FOOT_LEFT, 'left foot   (left hand)'),
+                          (Action.FOOT_RIGHT, 'right foot  (left hand)'),
+                          (Action.TURN_LEFT, 'turn left   (right hand)'),
+                          (Action.TURN_RIGHT, 'turn right  (right hand)'),
+                          (Action.SKIP, 'skip narration'),
+                          (Action.VOLUME_UP, 'volume up'),
+                          (Action.VOLUME_DOWN, 'volume down'),
+                          (Action.PAUSE, 'pause and resume'),
+                          (Action.TIMER_TOGGLE, 'start and stop the timer'),
+                          (Action.TIMER_READ, 'say the timer'),
+                          (Action.CANCEL, 'quit')):
+        rep.show(f'  {keymap.describe(action):<22} {label}')
+    rep.show()
+
+
+def how_to_play(keymap) -> str:
+    """Said once, at the start."""
+    if host.IOS:
+        return ('Papa Sangre. Put your headphones on. Your feet are the bottom '
+                'of the screen: your left thumb is your left foot, your right '
+                'thumb is your right. A foot lands when you lift your thumb. '
+                'You must alternate them. A foot you have just used will not '
+                'step again, so if nothing happens, it is the turn of the '
+                'other foot. Stop for two seconds and you will hear yourself '
+                'shuffle, and then either foot may start. Drag left or right '
+                'above your feet to turn. Tap there twice to skip narration, '
+                'and three times to pause.')
+    return ('Papa Sangre. Put your headphones on. Your left hand walks: '
+            f'{keymap.describe(Action.FOOT_LEFT)} is your left foot, '
+            f'{keymap.describe(Action.FOOT_RIGHT)} is your right. You must '
+            'alternate them. A foot you have just used will not step again, so '
+            'if nothing happens, it is the turn of the other foot. Stop for '
+            'two seconds and you will hear yourself shuffle, and then either foot '
+            'may start. Your right hand turns with the arrow keys. Press '
+            f'{keymap.describe(Action.SKIP)} to skip narration.')
 
 
 def main(rep) -> int:
@@ -477,35 +544,16 @@ def main(rep) -> int:
         return 1
 
     ambience = MenuAmbience(engine, base)
-    src = PygameInput(keymap, title='Papa Sangre', padmap=padmap)
+    src = Input(keymap, title='Papa Sangre', padmap=padmap)
+    if host.IOS:
+        src.on_suspend, src.on_wake = engine.suspend, engine.wake
     src.hotkeys = Timer().hotkeys(rep.say)
-    rep.show()
-    rep.show('Controls  (edit ' + os.path.join('config', 'keys.json')
-             + ' to change any of them):')
-    for action, label in ((Action.FOOT_LEFT, 'left foot   (left hand)'),
-                          (Action.FOOT_RIGHT, 'right foot  (left hand)'),
-                          (Action.TURN_LEFT, 'turn left   (right hand)'),
-                          (Action.TURN_RIGHT, 'turn right  (right hand)'),
-                          (Action.SKIP, 'skip narration'),
-                          (Action.VOLUME_UP, 'volume up'),
-                          (Action.VOLUME_DOWN, 'volume down'),
-                          (Action.PAUSE, 'pause and resume'),
-                          (Action.TIMER_TOGGLE, 'start and stop the timer'),
-                          (Action.TIMER_READ, 'say the timer'),
-                          (Action.CANCEL, 'quit')):
-        rep.show(f'  {keymap.describe(action):<22} {label}')
-    rep.show()
-    rep.say('Papa Sangre. Put your headphones on. Your left hand walks: '
-            f'{keymap.describe(Action.FOOT_LEFT)} is your left foot, '
-            f'{keymap.describe(Action.FOOT_RIGHT)} is your right. You must '
-            'alternate them. A foot you have just used will not step again, so '
-            'if nothing happens, it is the turn of the other foot. Stop for '
-            'two seconds and you will hear yourself shuffle, and then either foot '
-            'may start. Your right hand turns with the arrow keys. Press '
-            f'{keymap.describe(Action.SKIP)} to skip narration.')
+    if host.HAS_KEYBOARD:
+        show_keys(rep, keymap)
+    rep.say(how_to_play(keymap))
     time.sleep(1.0)
 
-    clock = pygame.time.Clock()
+    clock = Clock()
     if src.pad.connected:
         rep.show(f'controller    : {console.ascii_safe(src.pad.name)}')
         rep.say(src.pad.describe())
@@ -519,7 +567,6 @@ def main(rep) -> int:
             rep.say('Goodbye.')
             src.close()
             engine.close()
-            pygame.quit()
             return 0
 
     t0 = time.perf_counter()
@@ -609,6 +656,9 @@ def main(rep) -> int:
                 turn -= stick * rate * dt
             if turn:
                 mi.rotate_by(math.radians(turn))
+        dragged = src.swipe()
+        if dragged:
+            mi.rotate_by(dragged)
 
         game.update(now)
 
@@ -690,7 +740,6 @@ def main(rep) -> int:
     game.unload()
     src.close()
     engine.close()
-    pygame.quit()
     return 0
 
 

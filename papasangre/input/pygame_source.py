@@ -174,6 +174,10 @@ class PygameInput:
         """Right stick deflection, -1..1.  Zero when no pad is connected."""
         return self.pad.turn_rate()
 
+    def swipe(self) -> float:
+        """Radians turned by dragging.  Only a touchscreen has any."""
+        return 0.0
+
     def close(self) -> None:
         self.pad.close()
-        pygame.display.quit()
+        pygame.quit()

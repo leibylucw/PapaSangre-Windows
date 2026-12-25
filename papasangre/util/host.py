@@ -22,6 +22,11 @@ SAPI 5 fallback                    (VoiceOver is always present on macOS)
 ``;`` in ``--add-data``            ``:`` in ``--add-data``
 ``alt+F4``                         ``Cmd+Q``
 =================================  ==========================================
+
+iOS is the third platform.  It runs this same Python inside a native app
+(``ios/``), and everything it does differently goes through one built-in
+module, ``_papasangre_ios``, that the app provides: touch, menus, speech,
+decoding and paths.  See ``ios/README.md``.
 """
 
 from __future__ import annotations
@@ -31,10 +36,16 @@ import sys
 
 WINDOWS = sys.platform == 'win32'
 MAC = sys.platform == 'darwin'
+IOS = sys.platform == 'ios'
 LINUX = sys.platform.startswith('linux')
 
-#: The one name the rest of the port tests against.  'windows' | 'mac' | 'other'
-PLATFORM = ('mac' if MAC else 'windows' if WINDOWS else 'other')
+#: The one name the rest of the port tests against.  'windows' | 'mac' | 'ios' | 'other'
+PLATFORM = ('mac' if MAC else 'windows' if WINDOWS else 'ios' if IOS
+            else 'other')
+
+#: An iPhone app is left, never quit from inside, and has no keys to rebind.
+CAN_QUIT = not IOS
+HAS_KEYBOARD = not IOS
 
 if PLATFORM == 'other':                                    # pragma: no cover
     import warnings
@@ -65,7 +76,8 @@ def quit_hint() -> str:
 
 
 #: How the port names itself in banners and reports.
-PORT_NAME = 'Mac' if MAC else 'Windows' if WINDOWS else PLATFORM.capitalize()
+PORT_NAME = ('Mac' if MAC else 'Windows' if WINDOWS else 'iOS' if IOS
+             else PLATFORM.capitalize())
 
 
 def mono_audio_setting() -> bool | None:
@@ -75,11 +87,15 @@ def mono_audio_setting() -> bool | None:
     (``sysaudio.mono_mix_enabled``).
     Mac:     the ``com.apple.universalaccess monoAudioEnabled`` default, read
              with ``defaults`` - no permissions needed, present since 10.9.
+    iOS:     ``UIAccessibilityIsMonoAudioEnabled``.
     Neither: None.
     """
     if WINDOWS:
         from . import sysaudio                              # noqa: PLC0415
         return sysaudio.mono_mix_enabled()
+    if IOS:
+        import _papasangre_ios                              # noqa: PLC0415
+        return _papasangre_ios.mono_audio()
     if MAC:
         try:
             import plistlib
@@ -106,4 +122,6 @@ def mono_audio_setting() -> bool | None:
 
 def speech_backend_order() -> list[str]:
     """Which screen-reader backends to try, best first."""
+    if IOS:
+        return ['ios', 'null']
     return ['voiceover', 'null'] if MAC else ['nvda', 'sapi', 'null']

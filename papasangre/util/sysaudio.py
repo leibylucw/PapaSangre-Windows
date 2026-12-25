@@ -36,7 +36,7 @@ def mono_mix_enabled() -> bool | None:
         return _mono_mix_enabled_windows()
     if host.MAC:
         return _mono_audio_enabled_mac()
-    return None
+    return host.mono_audio_setting() if host.IOS else None
 
 
 def _mono_mix_enabled_windows() -> bool | None:
@@ -96,6 +96,10 @@ def warnings_for(device_name: str) -> list[str]:
             out.append('System mono audio is switched on, which mixes both '
                        'ears together. Turn it off in System Settings, '
                        'Accessibility, Audio.')
+        elif host.IOS:
+            out.append('Mono audio is switched on, which mixes both ears '
+                       'together. Turn it off in Settings, Accessibility, '
+                       'Audio and Visual.')
         else:
             out.append('Windows mono audio is switched on, which mixes both '
                        'ears together. Turn it off in Settings, '
