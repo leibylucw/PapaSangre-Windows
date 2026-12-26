@@ -58,7 +58,8 @@ journal and checking it.
 
 The iPhone and iPad app is built separately, by `tools/build_ios.py` on a Mac
 or by the *iOS* workflow on GitHub without one. `ios/README.md` covers building
-it, installing it and its controls.
+it, installing it and its controls, and `docs/IOS_PORT.md` how it was made and
+what is still untested.
 
 ## Running from source
 

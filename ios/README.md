@@ -5,7 +5,8 @@ iPad, iOS 15 or later.
 
 **This has not been run on a device yet.** Xcode builds it, and the Python side
 is tested, by `tests/test_ios.py`, against a stand-in for the app. How it
-behaves on a phone, VoiceOver included, is still to be found out.
+behaves on a phone, VoiceOver included, is still to be found out:
+`docs/IOS_PORT.md` has a list of what to check, and how the port was made.
 
 ## Building
 
@@ -22,9 +23,22 @@ Without `--project` it carries on to `Run/Papa Sangre.ipa`, unsigned.
 
 **Without a Mac**, push this branch to a repository of yours on GitHub. The
 *iOS* workflow builds the same `.ipa` and leaves it under *Artifacts* on the
-run's page. A phone will not install an unsigned app as it is: a sideloading
-tool such as Sideloadly or AltStore signs it with your Apple ID, from Windows
-too. With a free Apple ID that lasts seven days before it has to be renewed.
+run's page. It takes most of an hour.
+
+## Installing the .ipa
+
+A phone will not install an unsigned app as it is: a sideloading tool such as
+Sideloadly or AltStore signs it with your Apple ID, from Windows too. With
+Sideloadly:
+
+1. Connect the phone by USB, and choose *Trust* if it asks.
+2. Open the `.ipa` in Sideloadly, enter your Apple ID and start.
+3. On the phone, trust your Apple ID in *Settings*, *General*, *VPN & Device
+   Management*.
+4. On iOS 16 or later, turn on *Settings*, *Privacy & Security*, *Developer
+   Mode*. It may only appear once the app is installed, and restarts the phone.
+
+With a free Apple ID that lasts seven days before it has to be renewed.
 
 ## Controls
 
